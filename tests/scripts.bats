@@ -125,6 +125,37 @@ EOF
     [ "$status" -eq 0 ]
 }
 
+@test "install.sh Git fallback requires a patched maintenance release" {
+    local version_check="$BATS_TEST_TMPDIR/git-version-check.sh"
+    awk '
+        /^patched_git_available\(\) \{$/ { capture = 1 }
+        capture { print }
+        capture && /^}$/ { exit }
+    ' "$PROJECT_ROOT/install.sh" > "$version_check"
+    [ -s "$version_check" ]
+
+    run bash -c '
+        source "$1"
+        declare -F patched_git_available > /dev/null || exit 1
+        git() { printf "%s\n" "git version $candidate_version"; }
+
+        for candidate_version in 2.39.5 2.50.1 2.51.2 2.52.0 2.53.0 2.54.0 2.55.0 2.56.0 unknown; do
+            if patched_git_available; then
+                printf "Unexpectedly accepted %s\n" "$candidate_version"
+                exit 1
+            fi
+        done
+        for candidate_version in 2.50.2 2.51.3 2.52.1 2.53.1 2.54.1 2.55.1 2.56.1 2.57.0 "2.56.1 (Apple Git-1)"; do
+            if ! patched_git_available; then
+                printf "Unexpectedly rejected %s\n" "$candidate_version"
+                exit 1
+            fi
+        done
+    ' bash "$version_check"
+
+    [ "$status" -eq 0 ]
+}
+
 @test "install.sh supports dev branch installs" {
     run bash -c "grep -q 'refs/heads/dev.tar.gz' '$PROJECT_ROOT/install.sh'"
     [ "$status" -eq 0 ]

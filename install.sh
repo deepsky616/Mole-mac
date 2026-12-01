@@ -112,6 +112,27 @@ maybe_sudo() {
     fi
 }
 
+patched_git_available() {
+    local version version_pattern='^git version ([0-9]+)\.([0-9]+)\.([0-9]+)([[:space:]]|$)'
+    version="$(git --version 2> /dev/null)" || return 1
+    [[ "$version" =~ $version_pattern ]] || return 1
+
+    local major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
+    if (( major > 2 || (major == 2 && minor > 56) )); then
+        return 0
+    fi
+    if (( major != 2 || minor < 50 )); then
+        return 1
+    fi
+
+    # November 2026 security release patch levels for each maintenance series.
+    case "$minor" in
+        50) (( patch >= 2 )) ;;
+        51) (( patch >= 3 )) ;;
+        *) (( patch >= 1 )) ;;
+    esac
+}
+
 resolve_source_dir() {
     if [[ -n "$SOURCE_DIR" && -d "$SOURCE_DIR" && -f "$SOURCE_DIR/mole" ]]; then
         return 0
@@ -190,22 +211,25 @@ resolve_source_dir() {
     fi
     stop_line_spinner
 
-    start_line_spinner "Cloning Mole source..."
-    if command -v git > /dev/null 2>&1; then
-        local git_args=("--depth=1")
-        if [[ "$branch" != "main" ]]; then
-            git_args+=("--branch" "$branch")
-        fi
+    if ! patched_git_available; then
+        log_error "The source archive is unavailable. Retry the download or install Git 2.56.1 or a patched maintenance release for the Git fallback."
+        exit 1
+    fi
 
-        if git clone "${git_args[@]}" https://github.com/tw93/mole.git "$tmp/mole" > /dev/null 2>&1; then
-            stop_line_spinner
-            SOURCE_DIR="$tmp/mole"
-            return 0
-        fi
+    local git_args=("--depth=1")
+    if [[ "$branch" != "main" ]]; then
+        git_args+=("--branch" "$branch")
+    fi
+
+    start_line_spinner "Cloning Mole source..."
+    if git clone "${git_args[@]}" https://github.com/tw93/mole.git "$tmp/mole" > /dev/null 2>&1; then
+        stop_line_spinner
+        SOURCE_DIR="$tmp/mole"
+        return 0
     fi
     stop_line_spinner
 
-    log_error "Failed to fetch source files. Ensure curl or git is available."
+    log_error "Failed to fetch Mole source from GitHub."
     exit 1
 }
 
@@ -243,9 +267,7 @@ get_latest_release_tag() {
 }
 
 get_latest_release_tag_from_git() {
-    if ! command -v git > /dev/null 2>&1; then
-        return 1
-    fi
+    patched_git_available || return 1
     git ls-remote --tags --refs https://github.com/tw93/mole.git 2> /dev/null |
         awk -F/ '{print $NF}' |
         grep -E '^V[0-9]' |
