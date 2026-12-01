@@ -39,6 +39,8 @@ brew install mole
 curl -fsSL https://raw.githubusercontent.com/tw93/mole/main/install.sh | bash
 ```
 
+The script downloads a GitHub archive first. Its Git fallback requires Git 2.56.1 or later, or a [patched maintenance release](https://github.blog/open-source/git/git-security-vulnerabilities-announced-7/).
+
 > Note: Mole is built for macOS. An experimental Windows version is available in the [windows branch](https://github.com/tw93/Mole/tree/windows) for early adopters.
 
 **Run**
