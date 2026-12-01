@@ -126,8 +126,17 @@ EOF
 }
 
 @test "install.sh Git fallback requires a patched maintenance release" {
+    local version_check="$BATS_TEST_TMPDIR/git-version-check.sh"
+    awk '
+        /^patched_git_available\(\) \{$/ { capture = 1 }
+        capture { print }
+        capture && /^}$/ { exit }
+    ' "$PROJECT_ROOT/install.sh" > "$version_check"
+    [ -s "$version_check" ]
+
     run bash -c '
-        source <(sed -n "/^patched_git_available() {$/,/^}$/p" "$1")
+        source "$1"
+        declare -F patched_git_available > /dev/null || exit 1
         git() { printf "%s\n" "git version $candidate_version"; }
 
         for candidate_version in 2.39.5 2.50.1 2.51.2 2.52.0 2.53.0 2.54.0 2.55.0 2.56.0 unknown; do
@@ -142,7 +151,7 @@ EOF
                 exit 1
             fi
         done
-    ' bash "$PROJECT_ROOT/install.sh"
+    ' bash "$version_check"
 
     [ "$status" -eq 0 ]
 }
