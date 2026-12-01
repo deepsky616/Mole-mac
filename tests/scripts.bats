@@ -128,17 +128,17 @@ EOF
 @test "install.sh Git fallback requires a patched maintenance release" {
     run bash -c '
         source <(sed -n "/^patched_git_available() {$/,/^}$/p" "$1")
-        git() { printf "%s\n" "git version $version"; }
+        git() { printf "%s\n" "git version $candidate_version"; }
 
-        for version in 2.39.5 2.50.1 2.51.2 2.52.0 2.53.0 2.54.0 2.55.0 2.56.0 unknown; do
+        for candidate_version in 2.39.5 2.50.1 2.51.2 2.52.0 2.53.0 2.54.0 2.55.0 2.56.0 unknown; do
             if patched_git_available; then
-                printf "Unexpectedly accepted %s\n" "$version"
+                printf "Unexpectedly accepted %s\n" "$candidate_version"
                 exit 1
             fi
         done
-        for version in 2.50.2 2.51.3 2.52.1 2.53.1 2.54.1 2.55.1 2.56.1 2.57.0 "2.56.1 (Apple Git-1)"; do
+        for candidate_version in 2.50.2 2.51.3 2.52.1 2.53.1 2.54.1 2.55.1 2.56.1 2.57.0 "2.56.1 (Apple Git-1)"; do
             if ! patched_git_available; then
-                printf "Unexpectedly rejected %s\n" "$version"
+                printf "Unexpectedly rejected %s\n" "$candidate_version"
                 exit 1
             fi
         done
